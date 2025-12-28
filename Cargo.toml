@@ -68,6 +68,7 @@ members = [
   "crates/nu-utils",
   "crates/nuon",
   "crates/nu-mcp",
+  "crates/venus-wrapper",
 ]
 
 [workspace.dependencies]
@@ -150,7 +151,8 @@ quickcheck = "1.0"
 quickcheck_macros = "1.1"
 quote = "1.0"
 rand = "0.9"
-getrandom = "0.2" # pick same version that rand requires
+getrandom =  { version = "0.3" } # pick same version that rand requires
+#getrandom =  { version = "0.2", features = ["wasm_js"] } # pick same version that rand requires
 rand_chacha = "0.9"
 ratatui = "0.29"
 rayon = "1.11"
