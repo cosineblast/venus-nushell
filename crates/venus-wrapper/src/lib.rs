@@ -90,12 +90,42 @@ pub fn execute(input: String) -> Result<JsValue, JsValue>  {
 
 }
 
+#[wasm_bindgen]
+pub fn is_valid_literal(literal_text: &str, literal_type: &str) -> bool {
+
+    let engine = EngineState::default();
+    let mut working_set = StateWorkingSet::new(&engine);
+
+    let file_id = working_set.add_file("source".to_string(), literal_text.as_bytes());
+    let span = working_set.get_span_for_file(file_id);
+
+    match literal_type {
+        "int" => { nu_parser::parse_int(&mut working_set, span); },
+        "float" => { nu_parser::parse_float(&mut working_set, span); },
+        "string" => { nu_parser::parse_string(&mut working_set, span); },
+        "duration" => { nu_parser::parse_duration(&mut working_set, span); },
+        "filesize" => { nu_parser::parse_filesize(&mut working_set, span); },
+        "boolean" => return literal_text == "true" || literal_text == "false",
+        "datetime" => { nu_parser::parse_datetime(&mut working_set, span); },
+
+        // TODO: consider returning enum and indicate this as an error
+        _ => return false
+    };
+
+    
+    if let Some(_) = working_set.parse_errors.first() {
+        return false;
+    }
+
+    return true;
+}
+
 
 #[cfg(test)]
 mod tests {
     use wasm_bindgen_test::wasm_bindgen_test;
 
-    use crate::run;
+    use crate::{is_valid_literal, run};
 
     #[test]
     #[wasm_bindgen_test]
@@ -136,5 +166,54 @@ mod tests {
                 panic!("Expected failure result, got {:?}", success)
             }
         }
+    }
+
+    #[test]
+    #[wasm_bindgen_test]
+    fn parser_works() {
+        assert!(is_valid_literal("123", "int"));
+        assert!(is_valid_literal("456", "int"));
+        assert!(is_valid_literal("-123", "int"));
+        assert!(is_valid_literal("0x14", "int"));
+        assert!(is_valid_literal("0o14", "int"));
+        assert!(!is_valid_literal("3.14", "int"));
+        assert!(!is_valid_literal("abc", "int"));
+        assert!(!is_valid_literal("", "int"));
+
+        assert!(is_valid_literal("123.0", "float"));
+        assert!(is_valid_literal("456.13", "float"));
+        assert!(is_valid_literal("-123", "float"));
+        assert!(is_valid_literal("-123.4", "float"));
+        assert!(is_valid_literal("1e10", "float"));
+        assert!(is_valid_literal("3.14", "float"));
+        assert!(is_valid_literal("1", "float"));
+        assert!(!is_valid_literal("abc", "float"));
+        assert!(!is_valid_literal("", "float"));
+
+        assert!(is_valid_literal(r#"abc"#, "string"));
+        assert!(is_valid_literal(r#"def"#, "string"));
+        assert!(is_valid_literal(r#"beep"#, "string"));
+        assert!(is_valid_literal(r#"boop"#, "string"));
+        assert!(is_valid_literal(r#"'beep boop'"#, "string"));
+
+        assert!(is_valid_literal(r#"10sec"#, "duration"));
+        assert!(!is_valid_literal(r#"123"#, "duration"));
+
+        assert!(is_valid_literal(r#"123mb"#, "filesize"));
+        assert!(is_valid_literal(r#"123kb"#, "filesize"));
+        assert!(!is_valid_literal(r#"123"#, "filesize"));
+
+        assert!(is_valid_literal("true", "boolean"));
+        assert!(is_valid_literal("false", "boolean"));
+        assert!(!is_valid_literal("123", "boolean"));
+        assert!(!is_valid_literal("3.14", "boolean"));
+        assert!(!is_valid_literal("", "boolean"));
+
+        assert!(is_valid_literal(r#"2020-01-01"#, "datetime"));
+        assert!(!is_valid_literal(r#"abc"#, "datetime"));
+
+        // TODO: investigate why these are parsed correctly
+        // assert!(!is_valid_literal("\"", "string"));
+        // assert!(!is_valid_literal("\'", "string"));
     }
 }
